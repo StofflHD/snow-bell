@@ -3890,9 +3890,11 @@ dependencies = [
  "eframe",
  "embed-resource",
  "ksni",
+ "mac-notification-sys",
  "notify-rust",
  "serde",
  "serde_json",
+ "tao",
  "tauri-winrt-notification 0.7.3",
  "toml 0.8.2",
  "tray-icon",
@@ -3906,6 +3908,7 @@ dependencies = [
 name = "snow-bell-webview"
 version = "0.2.0"
 dependencies = [
+ "muda",
  "serde_json",
  "tao",
  "wry",

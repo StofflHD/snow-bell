@@ -1,5 +1,6 @@
 //! Tray icon: a bell with a red dot when something is unread.
 //! Linux: StatusNotifierItem (ksni). Windows: notification area icon (tray-icon).
+//! macOS: menu bar icon (tray-icon), which must live on the main thread.
 
 #[cfg(target_os = "linux")]
 #[path = "tray/linux.rs"]
@@ -7,8 +8,33 @@ mod imp;
 #[cfg(windows)]
 #[path = "tray/windows.rs"]
 mod imp;
+#[cfg(target_os = "macos")]
+#[path = "tray/macos.rs"]
+mod imp;
 
-pub use imp::show;
+use std::sync::mpsc::Sender;
+
+pub use imp::Handle;
+
+/// Shows the tray icon and runs `body` with it (None: no tray available).
+#[cfg(not(target_os = "macos"))]
+pub fn with_tray(tx: Sender<Cmd>, body: impl FnOnce(Option<Handle>) -> Result<(), String> + Send + 'static) -> Result<(), String> {
+    let tray = match imp::show(tx) {
+        Ok(h) => Some(h),
+        Err(e) => {
+            eprintln!("No tray icon ({e}); running with notifications only");
+            None
+        }
+    };
+    body(tray)
+}
+
+/// macOS: runs the menu bar icon on the main thread and `body` in a second thread; the process
+/// exits when `body` returns.
+#[cfg(target_os = "macos")]
+pub fn with_tray(tx: Sender<Cmd>, body: impl FnOnce(Option<Handle>) -> Result<(), String> + Send + 'static) -> Result<(), String> {
+    imp::run_main(tx, body)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Cmd {

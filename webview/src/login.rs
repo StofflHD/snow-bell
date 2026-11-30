@@ -66,6 +66,35 @@ const PROBE: &str = r#"(() => {
   return location.href + '\n' + (t || '');
 })()"#;
 
+/// macOS: no Dock icon in hidden mode, and an Edit menu, without which the webview does not
+/// react to Cmd+C / Cmd+V (pasting the password).
+#[cfg(target_os = "macos")]
+fn macos_setup(event_loop: &mut tao::event_loop::EventLoop<UserEvent>, hidden: bool) -> muda::Menu {
+    use muda::{Menu, PredefinedMenuItem, Submenu};
+    use tao::platform::macos::{ActivationPolicy, EventLoopExtMacOS};
+    event_loop.set_activation_policy(if hidden { ActivationPolicy::Prohibited } else { ActivationPolicy::Regular });
+    let menu = Menu::new();
+    let app = Submenu::with_items("ServiceNow Bell", true, &[&PredefinedMenuItem::quit(None)]);
+    let edit = Submenu::with_items(
+        "Edit",
+        true,
+        &[
+            &PredefinedMenuItem::undo(None),
+            &PredefinedMenuItem::redo(None),
+            &PredefinedMenuItem::separator(),
+            &PredefinedMenuItem::cut(None),
+            &PredefinedMenuItem::copy(None),
+            &PredefinedMenuItem::paste(None),
+            &PredefinedMenuItem::select_all(None),
+        ],
+    );
+    if let (Ok(app), Ok(edit)) = (app, edit) {
+        let _ = menu.append_items(&[&app, &edit]);
+    }
+    menu.init_for_nsapp();
+    menu
+}
+
 fn fail(code: i32, msg: &str) -> ! {
     eprintln!("{msg}");
     std::process::exit(code);
@@ -92,7 +121,10 @@ pub fn run(args: Vec<String>) -> ! {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
 
-    let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    #[allow(unused_mut)]
+    let mut event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
+    #[cfg(target_os = "macos")]
+    let _menu = macos_setup(&mut event_loop, hidden);
     let proxy = event_loop.create_proxy();
     // Hidden: used for the silent re-login with the stored Microsoft cookies.
     let builder = WindowBuilder::new()
@@ -102,6 +134,9 @@ pub fn run(args: Vec<String>) -> ! {
     let window = builder
         .build(&event_loop)
         .unwrap_or_else(|e| fail(1, &format!("Cannot open window: {e}")));
+    if !hidden {
+        window.set_focus();
+    }
 
     // Leaked on purpose: the web context must outlive the event loop, which never returns.
     let context: &'static mut WebContext = Box::leak(Box::new(WebContext::new(Some(PathBuf::from(data_dir)))));

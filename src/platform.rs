@@ -15,7 +15,9 @@ pub fn open_url(url: &str) {
         c.arg("url.dll,FileProtocolHandler");
         c
     };
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    let mut cmd = Command::new("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
     let mut cmd = Command::new("xdg-open");
     cmd.arg(url).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     for var in ["LD_LIBRARY_PATH", "LD_PRELOAD"] {
@@ -38,7 +40,7 @@ pub fn now_hm() -> String {
 }
 
 /// Desktop notification; clicking it opens `url` in the default browser.
-#[cfg(not(windows))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn desktop_notice(title: &str, body: &str, url: Option<String>) {
     let mut n = notify_rust::Notification::new();
     n.appname("ServiceNow Bell").summary(title).body(body).icon("preferences-system-notifications");
@@ -60,6 +62,34 @@ pub fn desktop_notice(title: &str, body: &str, url: Option<String>) {
         Err(e) => eprintln!("Notification failed: {e}"),
     }
 }
+
+/// macOS: Notification Center. The notification is shown on behalf of the app's bundle id.
+#[cfg(target_os = "macos")]
+pub fn desktop_notice(title: &str, body: &str, url: Option<String>) {
+    use std::sync::Once;
+    static ONCE: Once = Once::new();
+    ONCE.call_once(|| {
+        let _ = mac_notification_sys::set_application(BUNDLE_ID);
+    });
+    let (title, body) = (title.to_string(), body.to_string());
+    // Waiting for the click blocks, so every notification gets its own thread.
+    std::thread::spawn(move || {
+        let mut n = mac_notification_sys::Notification::new();
+        n.title(&title).message(&body).wait_for_click(url.is_some());
+        match n.send() {
+            Ok(mac_notification_sys::NotificationResponse::Click) => {
+                if let Some(url) = url {
+                    open_url(&url);
+                }
+            }
+            Ok(_) => {}
+            Err(e) => eprintln!("Notification failed: {e}"),
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+const BUNDLE_ID: &str = "io.github.stofflhd.snowbell";
 
 #[cfg(windows)]
 const APP_ID: &str = "StofflHD.SnowBell";
@@ -97,15 +127,15 @@ pub fn desktop_notice(title: &str, body: &str, url: Option<String>) {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(all(unix, not(target_os = "macos")))]
 const AUTOSTART_FILE: &str = "autostart/snow-bell.desktop";
 
-#[cfg(not(windows))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn autostart_enabled() -> bool {
     dirs::config_dir().is_some_and(|d| d.join(AUTOSTART_FILE).exists())
 }
 
-#[cfg(not(windows))]
+#[cfg(all(unix, not(target_os = "macos")))]
 pub fn set_autostart(on: bool) -> Result<(), String> {
     let path = dirs::config_dir().ok_or("no config dir")?.join(AUTOSTART_FILE);
     if !on {
@@ -120,6 +150,51 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
     );
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
     std::fs::write(&path, entry).map_err(|e| e.to_string())
+}
+
+/// macOS: a LaunchAgent in ~/Library/LaunchAgents.
+#[cfg(target_os = "macos")]
+fn launch_agent() -> Option<std::path::PathBuf> {
+    dirs::home_dir().map(|h| h.join("Library/LaunchAgents").join(format!("{BUNDLE_ID}.plist")))
+}
+
+#[cfg(target_os = "macos")]
+pub fn autostart_enabled() -> bool {
+    launch_agent().is_some_and(|p| p.exists())
+}
+
+#[cfg(target_os = "macos")]
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    let path = launch_agent().ok_or("no home directory")?;
+    if !on {
+        return match std::fs::remove_file(&path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        };
+    }
+    let exe = self_exe().ok_or("cannot determine executable")?;
+    let esc = exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let plist = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{BUNDLE_ID}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{esc}</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
+"#
+    );
+    std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+    std::fs::write(&path, plist).map_err(|e| e.to_string())
 }
 
 #[cfg(windows)]

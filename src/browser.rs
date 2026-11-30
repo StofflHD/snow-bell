@@ -39,8 +39,8 @@ fn which(cmd: &str) -> Option<PathBuf> {
     std::env::split_paths(&std::env::var_os("PATH")?).flat_map(|d| names.iter().map(move |n| d.join(n))).find(|p| p.is_file())
 }
 
-/// The Firefox executable. On Windows "firefox" is usually not in PATH: look in the default
-/// installation directories.
+/// The Firefox executable. On Windows and macOS "firefox" is usually not in PATH: look in the
+/// default installation directories.
 fn firefox_exe(firefox: &str) -> PathBuf {
     if cfg!(windows) && firefox == "firefox" && which(firefox).is_none() {
         for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
@@ -50,6 +50,12 @@ fn firefox_exe(firefox: &str) -> PathBuf {
                     return p;
                 }
             }
+        }
+    }
+    if cfg!(target_os = "macos") && firefox == "firefox" && which(firefox).is_none() {
+        let p = Path::new("/Applications/Firefox.app/Contents/MacOS/firefox");
+        if p.is_file() {
+            return p.to_path_buf();
         }
     }
     PathBuf::from(firefox)

@@ -197,9 +197,17 @@ fn start() -> Result<(), String> {
     if lock.try_lock().is_err() {
         return settings::show();
     }
-    // First start: open the settings first.
+    // First start: open the settings first. macOS: in a child process, because a process can
+    // run only one GUI event loop there (the tray needs its own afterwards).
     if Config::load().is_err() {
-        if let Err(e) = settings::show() {
+        #[cfg(target_os = "macos")]
+        let r = match std::env::current_exe() {
+            Ok(exe) => Command::new(exe).arg("settings").status().map(|_| ()).map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        };
+        #[cfg(not(target_os = "macos"))]
+        let r = settings::show();
+        if let Err(e) = r {
             eprintln!("Cannot open the settings window: {e}");
         }
     }
@@ -241,15 +249,12 @@ fn wait_cmd(rx: &mpsc::Receiver<Cmd>, timeout: Duration, mtime: &mut Option<std:
 }
 
 fn run(cfg: Option<Config>) -> Result<(), String> {
-
     let (tx, rx) = mpsc::channel();
-    let tray = match tray::show(tx.clone()) {
-        Ok(h) => Some(h),
-        Err(e) => {
-            eprintln!("No tray icon ({e}); running with notifications only");
-            None
-        }
-    };
+    // macOS: the tray needs the main thread, the polling loop then runs in a second thread.
+    tray::with_tray(tx.clone(), move |tray| run_loop(cfg, tray, tx, rx))
+}
+
+fn run_loop(cfg: Option<Config>, tray: Option<tray::Handle>, tx: mpsc::Sender<Cmd>, rx: mpsc::Receiver<Cmd>) -> Result<(), String> {
     let set_tray = |unread: usize, sidebar: usize, status: String| {
         if let Some(t) = &tray {
             t.set(tray::State { unread, sidebar, status });

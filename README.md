@@ -1,8 +1,8 @@
 # SnowBell
 
-Desktop notifications for the ServiceNow notification bell, for instances where email notifications are turned off. For Linux (AppImage) and Windows (single exe).
+Desktop notifications for the ServiceNow notification bell, for instances where email notifications are turned off. For Linux (AppImage), Windows (single exe) and macOS (app bundle).
 
-- Signs in through Office 365 / SSO in its own login window (`snow-bell-webview`: WebKitGTK on Linux, WebView2 on Windows). It takes over the ServiceNow web session (cookies and the `g_ck` CSRF token), so no OAuth app or admin rights are needed. The AppImage bundles WebKitGTK 4.1 with all its libraries. If they cannot load (system older than the build host), it uses the system's WebKitGTK, and then a dedicated Firefox profile controlled via WebDriver BiDi (`login = "auto"`; `"webview"` or `"firefox"` force one method).
+- Signs in through Office 365 / SSO in its own login window (`snow-bell-webview`: WebKitGTK on Linux, WebView2 on Windows, WKWebView on macOS). It takes over the ServiceNow web session (cookies and the `g_ck` CSRF token), so no OAuth app or admin rights are needed. The AppImage bundles WebKitGTK 4.1 with all its libraries. If they cannot load (system older than the build host), it uses the system's WebKitGTK, and then a dedicated Firefox profile controlled via WebDriver BiDi (`login = "auto"`; `"webview"` or `"firefox"` force one method).
 - Polls the Table API (`/api/now/table/ui_notification_inbox` by default) and shows a desktop notification for each new entry. Clicking the notification opens the record.
 - Also reports unread Sidebar discussions (`sidebar = true`). The unread count comes from the same GraphQL query the Sidebar icon uses. Title, author and last message come from the most recently active discussion when it matches the increase. Discussion membership cannot be read by normal users, so otherwise the notification just shows the count.
 - Puts a bell in the tray with a red dot while something is unread. The menu has Open, Check now, Mark all as seen, Settings..., Sign in again and Quit.
@@ -38,6 +38,19 @@ Files: session in `~/.local/state/snow-bell/session.json` (mode 0600), login pro
 
 The command line commands (`check`, `login`, ...) work from a terminal too. The exe is not signed, so SmartScreen may warn on first start ("More info" → "Run anyway").
 
+## macOS
+
+`SnowBell-0.2.0-macos-arm64.zip` (Apple silicon) or `-x64.zip` (Intel), macOS 13 or newer. Unzip it and move `ServiceNow Bell.app` to Applications. It runs as a menu bar icon without a Dock icon. The menu has the same entries as on the other systems.
+
+The app is not signed with a Developer ID, so Gatekeeper blocks it the first time. Open it once with right-click ▸ Open, or on macOS 15 and newer via System Settings ▸ Privacy & Security ▸ Open Anyway. Alternatively, run this in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/ServiceNow Bell.app"
+```
+
+- Config and session: `~/Library/Application Support/snow-bell`
+- Autostart: LaunchAgent `~/Library/LaunchAgents/io.github.stofflhd.snowbell.plist`
+
 ## Build
 
 ```bash
@@ -48,6 +61,8 @@ packaging/build-appimage.sh     # -> dist/SnowBell-<version>-x86_64.AppImage
 # needed); the build script does this automatically.
 packaging/build-windows.sh      # -> dist/SnowBell-<version>-x86_64.exe (cross-built with MinGW-w64;
                                 # unpacks it into target/mingw if missing, no root needed)
+packaging/build-macos.sh        # -> dist/SnowBell-<version>-macos-{arm64,x64}.zip (on a Mac, or
+                                # cross-built on Linux with cargo-zigbuild, Zig and a macOS SDK)
 cargo test -- --include-ignored # includes a real headless Firefox login test
 ```
 
