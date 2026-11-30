@@ -1,0 +1,13 @@
+[package]
+name = "snow-bell-webview"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Webview login helper for snow-bell (WebKitGTK 4.1 on Linux, WebView2 on Windows)"
+authors = ["© StofflHD and Claude"]
+license = "MIT"
+
+[dependencies]
+wry = "0.57"
+tao = "0.37"
+serde_json = "1"

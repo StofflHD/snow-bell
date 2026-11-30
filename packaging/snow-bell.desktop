@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=ServiceNow Bell
+Comment=Desktop notifications for the ServiceNow notification bell
+Exec=snow-bell
+Icon=snow-bell
+Terminal=false
+Categories=Network;Utility;
+Keywords=ServiceNow;Notification;Bell;
