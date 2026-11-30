@@ -51,4 +51,8 @@ packaging/build-windows.sh      # -> dist/SnowBell-<version>-x86_64.exe (cross-b
 cargo test -- --include-ignored # includes a real headless Firefox login test
 ```
 
+## License
+
+GNU General Public License v3.0, see [LICENSE](LICENSE).
+
 © StofflHD and Claude
