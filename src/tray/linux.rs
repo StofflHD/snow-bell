@@ -44,6 +44,7 @@ impl ksni::Tray for Tray {
             Cmd::MarkSeen => "mail-mark-read",
             Cmd::Settings => "preferences-system",
             Cmd::Relogin => "system-log-out",
+            Cmd::Update => "system-software-update",
             _ => "application-exit",
         };
         MENU.iter()

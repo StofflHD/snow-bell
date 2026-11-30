@@ -45,17 +45,19 @@ pub enum Cmd {
     /// Internal: the settings window was closed.
     Reload,
     Relogin,
+    Update,
     Quit,
 }
 
 /// Menu entries, shared by both implementations (None = separator).
-const MENU: [Option<(&str, Cmd)>; 7] = [
+const MENU: [Option<(&str, Cmd)>; 8] = [
     Some(("Open ServiceNow", Cmd::Open)),
     Some(("Check now", Cmd::CheckNow)),
     Some(("Mark all as seen", Cmd::MarkSeen)),
     None,
     Some(("Settings...", Cmd::Settings)),
     Some(("Sign in again", Cmd::Relogin)),
+    Some(("Check for updates", Cmd::Update)),
     Some(("Quit", Cmd::Quit)),
 ];
 

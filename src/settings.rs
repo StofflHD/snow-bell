@@ -156,7 +156,10 @@ impl eframe::App for App {
         });
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            ui.heading("ServiceNow Bell");
+            ui.horizontal(|ui| {
+                ui.heading("ServiceNow Bell");
+                ui.label(egui::RichText::new(format!("Version {}", env!("CARGO_PKG_VERSION"))).weak());
+            });
             ui.add_space(8.0);
             egui::Grid::new("main").num_columns(2).spacing([12.0, 10.0]).show(ui, |ui| {
                 ui.label("Instance URL");
@@ -199,6 +202,11 @@ impl eframe::App for App {
 
                 ui.label("Sidebar");
                 ui.checkbox(&mut self.cfg.sidebar, "Notify about unread Sidebar discussions");
+                ui.end_row();
+
+                ui.label("Updates");
+                ui.checkbox(&mut self.cfg.auto_update, "Install new versions automatically")
+                    .on_hover_text("Checked once a day on GitHub. Otherwise SnowBell only reports new versions.");
                 ui.end_row();
 
                 ui.label("Autostart");
@@ -246,7 +254,7 @@ pub fn show() -> Result<(), String> {
         viewport: egui::ViewportBuilder::default()
             .with_title("ServiceNow Bell - Settings")
             .with_app_id("snow-bell")
-            .with_inner_size([600.0, 470.0])
+            .with_inner_size([600.0, 500.0])
             .with_min_inner_size([420.0, 320.0])
             .with_icon(window_icon()),
         ..Default::default()

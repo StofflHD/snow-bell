@@ -11,6 +11,7 @@ mod platform;
 mod settings;
 mod snow;
 mod tray;
+mod update;
 mod webview;
 
 use std::collections::HashMap;
@@ -35,6 +36,7 @@ Usage:
   snow-bell discover     record the API calls of the ServiceNow page while you click the bell
                          (writes snow-bell-discover.json in the current directory)
   snow-bell logout       delete the stored session
+  snow-bell update       install the newest release from GitHub
   snow-bell autostart on|off
                          start automatically after login to the desktop
 
@@ -57,6 +59,9 @@ fn main() {
         Session::delete();
         println!("Session deleted.");
         return;
+    }
+    if cmd == "update" {
+        return exit_on_err(update_cli());
     }
     if cmd == "autostart" {
         return exit_on_err(autostart(args.get(1).map(String::as_str) == Some("on")));
@@ -194,9 +199,17 @@ fn discover(cfg: &Config) -> Result<(), String> {
 fn start() -> Result<(), String> {
     std::fs::create_dir_all(config::state_dir()).map_err(|e| e.to_string())?;
     let lock = std::fs::File::create(config::state_dir().join("lock")).map_err(|e| e.to_string())?;
-    if lock.try_lock().is_err() {
-        return settings::show();
+    // Started by the updater: the old version releases the lock in a moment.
+    let after_update = std::env::var_os(update::AFTER_UPDATE_ENV).is_some();
+    std::env::remove_var(update::AFTER_UPDATE_ENV);
+    let deadline = std::time::Instant::now() + Duration::from_secs(if after_update { 30 } else { 0 });
+    while lock.try_lock().is_err() {
+        if std::time::Instant::now() >= deadline {
+            return if after_update { Err("the previous version is still running".into()) } else { settings::show() };
+        }
+        std::thread::sleep(Duration::from_millis(200));
     }
+    update::cleanup();
     // First start: open the settings first. macOS: in a child process, because a process can
     // run only one GUI event loop there (the tray needs its own afterwards).
     if Config::load().is_err() {
@@ -278,6 +291,15 @@ fn run_loop(cfg: Option<Config>, tray: Option<tray::Handle>, tx: mpsc::Sender<Cm
         set_tray(0, 0, "Not configured - open Settings...".into());
         match wait_cmd(&rx, Duration::from_secs(3600), &mut mtime) {
             Some(Cmd::Settings | Cmd::Open | Cmd::Relogin) => open_settings(&settings_open, &tx),
+            Some(Cmd::Update) => {
+                if let Some(exe) = manual_update() {
+                    restart_into(&exe);
+                    if let Some(t) = tray {
+                        t.close();
+                    }
+                    return Ok(());
+                }
+            }
             Some(Cmd::Reload) => cfg = Config::load().ok(),
             Some(Cmd::Quit) => {
                 if let Some(t) = tray {
@@ -296,8 +318,18 @@ fn run_loop(cfg: Option<Config>, tray: Option<tray::Handle>, tx: mpsc::Sender<Cm
     let mut pending: Vec<String> = Vec::new();
     let mut last_error = String::new();
     let mut sidebar = SidebarState::default();
+    // First update check a minute after the start, then once a day.
+    let mut next_update_check = std::time::Instant::now() + Duration::from_secs(60);
+    let mut announced = String::new();
 
     loop {
+        if std::time::Instant::now() >= next_update_check {
+            next_update_check = std::time::Instant::now() + Duration::from_secs(24 * 3600);
+            if let Some(exe) = auto_update(&cfg, &mut announced) {
+                restart_into(&exe);
+                break;
+            }
+        }
         match fetch(&cfg, &mut client) {
             Ok(records) => {
                 last_error.clear();
@@ -357,6 +389,12 @@ fn run_loop(cfg: Option<Config>, tray: Option<tray::Handle>, tx: mpsc::Sender<Cm
                 Err(e) => eprintln!("Login failed: {e}"),
             },
             Some(Cmd::Settings) => open_settings(&settings_open, &tx),
+            Some(Cmd::Update) => {
+                if let Some(exe) = manual_update() {
+                    restart_into(&exe);
+                    break;
+                }
+            }
             Some(Cmd::Reload) => match Config::load() {
                 Ok(new) => {
                     eprintln!("Config reloaded");
@@ -468,6 +506,83 @@ fn open_settings(open: &Arc<AtomicBool>, tx: &mpsc::Sender<Cmd>) {
             eprintln!("Cannot open the settings: {e}");
         }
     }
+}
+
+/// Daily check. Installs the new version when allowed (returns the program to start), otherwise
+/// announces it once.
+fn auto_update(cfg: &Config, announced: &mut String) -> Option<std::path::PathBuf> {
+    let rel = match update::check() {
+        Ok(Some(r)) => r,
+        Ok(None) => return None,
+        Err(e) => {
+            eprintln!("Update check failed: {e}");
+            return None;
+        }
+    };
+    if cfg.auto_update {
+        if let Some(target) = update::installed_target() {
+            match update::install(&rel, &target) {
+                Ok(exe) => {
+                    desktop_notice("ServiceNow Bell", &format!("Updated to version {}.", rel.version), Some(rel.page.clone()));
+                    return Some(exe);
+                }
+                Err(e) => eprintln!("Update to {} failed: {e}", rel.version),
+            }
+        }
+    }
+    if *announced != rel.version {
+        *announced = rel.version.clone();
+        desktop_notice("ServiceNow Bell", &format!("Version {} is available. Use \"Check for updates\" in the menu.", rel.version), Some(rel.page.clone()));
+    }
+    None
+}
+
+/// "Check for updates" in the tray menu: installs a newer version right away.
+fn manual_update() -> Option<std::path::PathBuf> {
+    let notice = |m: &str, url: Option<String>| desktop_notice("ServiceNow Bell", m, url);
+    let rel = match update::check() {
+        Ok(Some(r)) => r,
+        Ok(None) => {
+            notice(&format!("Version {} is up to date.", env!("CARGO_PKG_VERSION")), None);
+            return None;
+        }
+        Err(e) => {
+            notice(&format!("Update check failed: {e}"), None);
+            return None;
+        }
+    };
+    let Some(target) = update::installed_target() else {
+        notice(&format!("Version {} is available, but this copy was not installed from a release package.", rel.version), Some(rel.page));
+        return None;
+    };
+    match update::install(&rel, &target) {
+        Ok(exe) => {
+            notice(&format!("Updated to version {}.", rel.version), Some(rel.page));
+            Some(exe)
+        }
+        Err(e) => {
+            notice(&format!("Update to {} failed: {e}", rel.version), Some(rel.page));
+            None
+        }
+    }
+}
+
+fn restart_into(exe: &std::path::Path) {
+    if let Err(e) = update::restart(exe) {
+        eprintln!("Cannot start the new version: {e}");
+    }
+}
+
+fn update_cli() -> Result<(), String> {
+    let Some(rel) = update::check()? else {
+        println!("Version {} is up to date.", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    };
+    let target = update::installed_target().ok_or_else(|| format!("Version {} is available ({}), but this copy was not installed from a release package.", rel.version, rel.page))?;
+    println!("Installing version {} ...", rel.version);
+    let exe = update::install(&rel, &target)?;
+    println!("Updated to version {}: {}\nRestart SnowBell if it is running.", rel.version, exe.display());
+    Ok(())
 }
 
 fn autostart(on: bool) -> Result<(), String> {

@@ -24,6 +24,8 @@ pub struct Config {
     pub login: String,
     /// Also notify about unread Sidebar discussions.
     pub sidebar: bool,
+    /// Install new releases from GitHub automatically (checked once a day).
+    pub auto_update: bool,
 }
 
 impl Default for Config {
@@ -37,6 +39,7 @@ impl Default for Config {
             firefox: "firefox".into(),
             login: "auto".into(),
             sidebar: true,
+            auto_update: true,
         }
     }
 }
@@ -110,7 +113,9 @@ impl Config {
              # Office 365 / SSO login: \"auto\" (built-in webview, Firefox if WebKitGTK is missing),\n\
              # \"webview\" or \"firefox\".\nlogin = {}\n\n\
              # Firefox executable (used when login = \"firefox\" or as fallback).\nfirefox = {}\n\n\
-             # Also notify about unread Sidebar discussions.\nsidebar = {}\n",
+             # Also notify about unread Sidebar discussions.\nsidebar = {}\n\n\
+             # Install new releases automatically (checked once a day; otherwise only notify).\n\
+             auto_update = {}\n",
             q(&self.instance),
             self.interval_secs,
             q(&self.table),
@@ -118,7 +123,8 @@ impl Config {
             self.limit,
             q(&self.login),
             q(&self.firefox),
-            self.sidebar
+            self.sidebar,
+            self.auto_update
         );
         fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
     }

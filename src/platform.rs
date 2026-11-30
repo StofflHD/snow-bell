@@ -2,6 +2,15 @@
 
 use std::process::{Command, Stdio};
 
+pub fn set_autostart(on: bool) -> Result<(), String> {
+    autostart_impl(on, None)
+}
+
+/// Points the (enabled) autostart at `exe`, after an update gave the program a new name.
+pub fn set_autostart_exe(exe: &str) -> Result<(), String> {
+    autostart_impl(true, Some(exe.to_string()))
+}
+
 /// Path of the program to start: the AppImage itself when running inside one.
 pub fn self_exe() -> Option<String> {
     std::env::var("APPIMAGE").ok().or_else(|| std::env::current_exe().ok().map(|p| p.display().to_string()))
@@ -136,7 +145,7 @@ pub fn autostart_enabled() -> bool {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-pub fn set_autostart(on: bool) -> Result<(), String> {
+fn autostart_impl(on: bool, exe: Option<String>) -> Result<(), String> {
     let path = dirs::config_dir().ok_or("no config dir")?.join(AUTOSTART_FILE);
     if !on {
         return match std::fs::remove_file(&path) {
@@ -144,7 +153,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
             _ => Ok(()),
         };
     }
-    let exe = self_exe().ok_or("cannot determine executable")?;
+    let exe = exe.or_else(self_exe).ok_or("cannot determine executable")?;
     let entry = format!(
         "[Desktop Entry]\nType=Application\nName=ServiceNow Bell\nComment=Desktop notifications for the ServiceNow notification bell\nExec=\"{exe}\"\nIcon=snow-bell\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"
     );
@@ -164,7 +173,7 @@ pub fn autostart_enabled() -> bool {
 }
 
 #[cfg(target_os = "macos")]
-pub fn set_autostart(on: bool) -> Result<(), String> {
+fn autostart_impl(on: bool, exe: Option<String>) -> Result<(), String> {
     let path = launch_agent().ok_or("no home directory")?;
     if !on {
         return match std::fs::remove_file(&path) {
@@ -172,7 +181,7 @@ pub fn set_autostart(on: bool) -> Result<(), String> {
             _ => Ok(()),
         };
     }
-    let exe = self_exe().ok_or("cannot determine executable")?;
+    let exe = exe.or_else(self_exe).ok_or("cannot determine executable")?;
     let esc = exe.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
     let plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -207,11 +216,11 @@ pub fn autostart_enabled() -> bool {
 }
 
 #[cfg(windows)]
-pub fn set_autostart(on: bool) -> Result<(), String> {
+fn autostart_impl(on: bool, exe: Option<String>) -> Result<(), String> {
     let hkcu = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER);
     let (key, _) = hkcu.create_subkey(RUN_KEY).map_err(|e| e.to_string())?;
     if on {
-        let exe = self_exe().ok_or("cannot determine executable")?;
+        let exe = exe.or_else(self_exe).ok_or("cannot determine executable")?;
         key.set_value("SnowBell", &format!("\"{exe}\"")).map_err(|e| e.to_string())
     } else {
         match key.delete_value("SnowBell") {

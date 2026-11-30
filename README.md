@@ -7,6 +7,7 @@ Desktop notifications for the ServiceNow notification bell, for instances where 
 - Also reports unread Sidebar discussions (`sidebar = true`). The unread count comes from the same GraphQL query the Sidebar icon uses. Title, author and last message come from the most recently active discussion when it matches the increase. Discussion membership cannot be read by normal users, so otherwise the notification just shows the count.
 - Puts a bell in the tray with a red dot while something is unread. The menu has Open, Check now, Mark all as seen, Settings..., Sign in again and Quit.
 - Settings window (`snow-bell settings`, also opened on first start): instance URL, interval, Firefox, autostart, advanced table/query, plus Sign in and Test connection. Closing the window keeps SnowBell running in the tray. Starting SnowBell again while it runs opens the settings window, and the running instance picks up the saved config.
+- Updates itself from the GitHub releases: checked once a day, installed automatically unless turned off in the settings ("Check for updates" in the menu, or `snow-bell update`). The download is verified against the SHA-256 checksum published with the release.
 - When the session expires, it signs in again headless using the stored Microsoft cookies. Only if that fails does the Firefox window open.
 
 ## Usage
@@ -63,6 +64,8 @@ packaging/build-windows.sh      # -> dist/SnowBell-<version>-x86_64.exe (cross-b
                                 # unpacks it into target/mingw if missing, no root needed)
 packaging/build-macos.sh        # -> dist/SnowBell-<version>-macos-{arm64,x64}.zip (on a Mac, or
                                 # cross-built on Linux with cargo-zigbuild, Zig and a macOS SDK)
+packaging/release.sh            # builds everything and publishes GitHub release v<version>
+                                # with SHA-256 files (what the updater installs)
 cargo test -- --include-ignored # includes a real headless Firefox login test
 ```
 
