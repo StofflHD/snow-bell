@@ -1,6 +1,6 @@
 [package]
 name = "snow-bell-webview"
-version = "0.2.0"
+version = "0.1.0"
 edition = "2021"
 rust-version = "1.89"
 description = "Webview login helper for snow-bell (WebKitGTK 4.1 on Linux, WebView2 on Windows, WKWebView on macOS)"

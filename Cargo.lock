@@ -3884,7 +3884,7 @@ dependencies = [
 
 [[package]]
 name = "snow-bell"
-version = "0.2.0"
+version = "0.1.0"
 dependencies = [
  "dirs 6.0.0",
  "eframe",
@@ -3908,7 +3908,7 @@ dependencies = [
 
 [[package]]
 name = "snow-bell-webview"
-version = "0.2.0"
+version = "0.1.0"
 dependencies = [
  "muda",
  "serde_json",

@@ -13,12 +13,12 @@ Desktop notifications for the ServiceNow notification bell, for instances where 
 ## Usage
 
 ```bash
-chmod +x SnowBell-0.2.0-x86_64.AppImage
-./SnowBell-0.2.0-x86_64.AppImage            # first start opens the settings window
-./SnowBell-0.2.0-x86_64.AppImage settings   # settings window (Sign in, Test connection)
-./SnowBell-0.2.0-x86_64.AppImage check      # list the notifications once
-./SnowBell-0.2.0-x86_64.AppImage            # run in the background
-./SnowBell-0.2.0-x86_64.AppImage autostart on
+chmod +x SnowBell-0.1.0-x86_64.AppImage
+./SnowBell-0.1.0-x86_64.AppImage            # first start opens the settings window
+./SnowBell-0.1.0-x86_64.AppImage settings   # settings window (Sign in, Test connection)
+./SnowBell-0.1.0-x86_64.AppImage check      # list the notifications once
+./SnowBell-0.1.0-x86_64.AppImage            # run in the background
+./SnowBell-0.1.0-x86_64.AppImage autostart on
 ```
 
 `snow-bell raw` prints the raw records. Use it to check the field names on your instance. If the default table or query does not fit, adapt `table` / `query` in the config.
@@ -31,7 +31,7 @@ Files: session in `~/.local/state/snow-bell/session.json` (mode 0600), login pro
 
 ## Windows
 
-`SnowBell-0.2.0-x86_64.exe` is a single file and needs no installation. Double-click it: the first start opens the settings window, after that it runs in the notification area. The login window uses WebView2, which comes with Windows 10 and 11. The exe extracts it, together with `WebView2Loader.dll`, to `%LOCALAPPDATA%\snow-bell\webview-<version>` on first use. Without WebView2 it falls back to Firefox.
+`SnowBell-0.1.0-x86_64.exe` is a single file and needs no installation. Double-click it: the first start opens the settings window, after that it runs in the notification area. The login window uses WebView2, which comes with Windows 10 and 11. The exe extracts it, together with `WebView2Loader.dll`, to `%LOCALAPPDATA%\snow-bell\webview-<version>` on first use. Without WebView2 it falls back to Firefox.
 
 - Config: `%APPDATA%\snow-bell\config.toml`
 - Session and login profile: `%LOCALAPPDATA%\snow-bell`
@@ -41,7 +41,7 @@ The command line commands (`check`, `login`, ...) work from a terminal too. The 
 
 ## macOS
 
-`SnowBell-0.2.0-macos-arm64.zip` (Apple silicon) or `-x64.zip` (Intel), macOS 13 or newer. Unzip it and move `ServiceNow Bell.app` to Applications. It runs as a menu bar icon without a Dock icon. The menu has the same entries as on the other systems.
+`SnowBell-0.1.0-macos-arm64.zip` (Apple silicon) or `-x64.zip` (Intel), macOS 13 or newer. Unzip it and move `ServiceNow Bell.app` to Applications. It runs as a menu bar icon without a Dock icon. The menu has the same entries as on the other systems.
 
 The app is not signed with a Developer ID, so Gatekeeper blocks it the first time. Open it once with right-click ▸ Open, or on macOS 15 and newer via System Settings ▸ Privacy & Security ▸ Open Anyway. Alternatively, run this in Terminal:
 
